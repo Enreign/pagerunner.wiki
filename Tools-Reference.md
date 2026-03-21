@@ -1,4 +1,3 @@
-# Tools Reference
 
 All 27 tools are available both as MCP tools (when Claude Code is connected) and as direct CLI subcommands.
 

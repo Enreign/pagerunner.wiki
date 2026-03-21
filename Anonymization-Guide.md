@@ -1,4 +1,3 @@
-# Anonymization Guide
 
 Pagerunner can automatically strip PII from all content it returns to the AI agent — before any text ever leaves the browser. This lets you use AI agents on pages containing sensitive data without exposing that data to the model.
 

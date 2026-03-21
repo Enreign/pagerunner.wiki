@@ -1,4 +1,3 @@
-# Installation & Setup
 
 ## Prerequisites
 
