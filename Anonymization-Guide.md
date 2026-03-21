@@ -1,6 +1,6 @@
 # Anonymization Guide
 
-pagerunner can automatically strip PII from all content it returns to the AI agent — before any text ever leaves the browser. This lets you use AI agents on pages containing sensitive data without exposing that data to the model.
+Pagerunner can automatically strip PII from all content it returns to the AI agent — before any text ever leaves the browser. This lets you use AI agents on pages containing sensitive data without exposing that data to the model.
 
 ## Enabling anonymization
 
@@ -20,7 +20,7 @@ Or via MCP:
 
 ### Tokenize (default)
 
-Replaces PII with stable tokens like `[EMAIL:a3f9b2]`. Tokens are stored in an encrypted session vault. When you pass a token back to `fill` or `type_text`, pagerunner automatically de-tokenizes it before writing to the DOM — so the AI can fill in a form with a user's email without ever seeing the actual address.
+Replaces PII with stable tokens like `[EMAIL:a3f9b2]`. Tokens are stored in an encrypted session vault. When you pass a token back to `fill` or `type_text`, Pagerunner automatically de-tokenizes it before writing to the DOM — so the AI can fill in a form with a user's email without ever seeing the actual address.
 
 ### Redact
 

@@ -1,6 +1,6 @@
-# pagerunner Wiki
+# Pagerunner Wiki
 
-pagerunner is a Model Context Protocol (MCP) server that gives AI agents full control of a real Chrome browser — navigating pages, clicking, filling forms, reading content, and taking screenshots — using the Chrome DevTools Protocol (CDP).
+Pagerunner is a Model Context Protocol (MCP) server that gives AI agents full control of a real Chrome browser — navigating pages, clicking, filling forms, reading content, and taking screenshots — using the Chrome DevTools Protocol (CDP).
 
 ## Pages
 

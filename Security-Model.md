@@ -1,6 +1,6 @@
 # Security Model
 
-pagerunner is designed to be used by AI agents that have broad, autonomous access to a real browser. The security model limits what those agents can do and what they can see.
+Pagerunner is designed to be used by AI agents that have broad, autonomous access to a real browser. The security model limits what those agents can do and what they can see.
 
 ## Network guard
 

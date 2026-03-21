@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **macOS** (pagerunner uses macOS-specific APIs for Chrome profile management and DB encryption)
+- **macOS** (Pagerunner uses macOS-specific APIs for Chrome profile management and DB encryption)
 - **Rust 1.91+** — install via [rustup](https://rustup.rs)
 - **Google Chrome** — must be installed at the default macOS path
 
@@ -51,11 +51,11 @@ To discover your profile paths automatically:
 pagerunner detect-profiles
 ```
 
-> **Important:** Chrome locks profile directories while in use. Close the Chrome window for a profile before opening a pagerunner session on it.
+> **Important:** Chrome locks profile directories while in use. Close the Chrome window for a profile before opening a Pagerunner session on it.
 
 ## Connect to Claude Code
 
-Add pagerunner as an MCP server (the `mcp` subcommand is required):
+Add Pagerunner as an MCP server (the `mcp` subcommand is required):
 
 ```bash
 claude mcp add pagerunner -- /usr/local/bin/pagerunner mcp
@@ -65,7 +65,7 @@ Then in Claude Code, run `/mcp` to verify the connection. You should see 27 tool
 
 ## Multi-session mode (daemon)
 
-By default each `pagerunner mcp` process holds the DB lock directly — only one Claude Code window can connect at a time. To share pagerunner across multiple windows, start the daemon:
+By default each `pagerunner mcp` process holds the DB lock directly — only one Claude Code window can connect at a time. To share Pagerunner across multiple windows, start the daemon:
 
 ```bash
 pagerunner daemon &
