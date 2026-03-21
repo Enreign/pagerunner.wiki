@@ -1,15 +1,49 @@
-# Pagerunner Wiki
+Pagerunner is an agent-first browser orchestration MCP server — giving AI agents full control of a real Chrome browser using your existing profiles, with all their cookies, saved passwords, and history.
 
-Pagerunner is a Model Context Protocol (MCP) server that gives AI agents full control of a real Chrome browser — navigating pages, clicking, filling forms, reading content, and taking screenshots — using the Chrome DevTools Protocol (CDP).
+## Contents
 
-## Pages
+### [Installation & Setup](Installation-and-Setup)
 
-| Page | What's covered |
-|------|---------------|
-| [Installation & Setup](Installation-and-Setup) | Building from source, config, connecting to Claude Code |
-| [Tools Reference](Tools-Reference) | All 27 MCP tools with parameters and examples |
-| [Anonymization Guide](Anonymization-Guide) | PII redaction, tokenization, NER, custom patterns |
-| [Security Model](Security-Model) | Network guard, tool allowlists, audit log, prompt injection |
+- [Prerequisites](Installation-and-Setup#prerequisites)
+- [Build from source](Installation-and-Setup#build-from-source)
+  - [NER anonymization build (PERSON/ORG detection)](Installation-and-Setup#optional-ner-anonymization-personorg-detection)
+- [Configure Chrome profiles](Installation-and-Setup#configure-chrome-profiles)
+- [Connect to Claude Code](Installation-and-Setup#connect-to-claude-code)
+- [Multi-session mode (daemon)](Installation-and-Setup#multi-session-mode-daemon)
+- [Verify installation](Installation-and-Setup#verify-installation)
+
+### [Tools Reference](Tools-Reference)
+
+- [Session management](Tools-Reference#session-management) — `open_session`, `close_session`, `list_sessions`, `list_profiles`
+- [Tab management](Tools-Reference#tab-management) — `list_tabs`, `new_tab`
+- [Navigation](Tools-Reference#navigation) — `navigate`, `wait_for`
+- [Content](Tools-Reference#content) — `get_content`, `screenshot`, `evaluate`
+- [Interactions](Tools-Reference#interactions) — `click`, `type_text`, `fill`, `select`, `scroll`
+- [KV store](Tools-Reference#kv-store) — `kv_set`, `kv_get`, `kv_delete`, `kv_list`, `kv_clear`
+- [Snapshots](Tools-Reference#snapshots) — `save_snapshot`, `restore_snapshot`, `list_snapshots`, `delete_snapshot`
+- [Tab state](Tools-Reference#tab-state) — `save_tab_state`, `restore_tab_state`
+- [CLI-only commands](Tools-Reference#cli-only-commands)
+
+### [Anonymization Guide](Anonymization-Guide)
+
+- [Enabling anonymization](Anonymization-Guide#enabling-anonymization)
+- [Tokenize mode](Anonymization-Guide#tokenize-default) — replaces PII with reversible tokens
+- [Redact mode](Anonymization-Guide#redact) — one-way replacement, no vault
+- [Entity types](Anonymization-Guide#entity-types) — EMAIL, PHONE, CREDIT\_CARD, IBAN, SSN, IP, PERSON, ORG
+- [Inline entity selection](Anonymization-Guide#inline-entity-selection)
+- [Named profiles](Anonymization-Guide#named-profiles-configtoml) — per-domain config in config.toml
+- [Screenshots in anonymization mode](Anonymization-Guide#screenshots-in-anonymization-mode)
+- [Audit log](Anonymization-Guide#audit-log)
+
+### [Security Model](Security-Model)
+
+- [Network guard](Security-Model#network-guard) — allowed-domains per session
+- [Navigation budget](Security-Model#navigation-budget)
+- [Tool allowlists and blocklists](Security-Model#tool-allowlists-and-blocklists)
+- [Content sanitization and prompt injection](Security-Model#content-sanitization-and-prompt-injection)
+- [Audit log](Security-Model#audit-log)
+- [Database encryption](Security-Model#database-encryption)
+- [Reporting vulnerabilities](Security-Model#reporting-vulnerabilities)
 
 ## Quick links
 
