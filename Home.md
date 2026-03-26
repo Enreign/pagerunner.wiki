@@ -18,6 +18,7 @@ Pagerunner is an agent-first browser orchestration MCP server — giving AI agen
 - [Tab management](Tools-Reference#tab-management) — `list_tabs`, `new_tab`
 - [Navigation](Tools-Reference#navigation) — `navigate`, `wait_for`
 - [Content](Tools-Reference#content) — `get_content`, `screenshot`, `evaluate`
+- [Diagnostics](Tools-Reference#diagnostics) — `get_network_log`, `get_console_log`
 - [Interactions](Tools-Reference#interactions) — `click`, `type_text`, `fill`, `select`, `scroll`
 - [KV store](Tools-Reference#kv-store) — `kv_set`, `kv_get`, `kv_delete`, `kv_list`, `kv_clear`
 - [Snapshots](Tools-Reference#snapshots) — `save_snapshot`, `restore_snapshot`, `list_snapshots`, `delete_snapshot`

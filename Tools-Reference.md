@@ -1,5 +1,5 @@
 
-All 27 tools are available both as MCP tools (when Claude Code is connected) and as direct CLI subcommands.
+All 29 tools are available both as MCP tools (when Claude Code is connected) and as direct CLI subcommands.
 
 ## Session management
 
@@ -26,7 +26,11 @@ pagerunner open-session work --anonymize --allowed-domains github.com,api.github
 Closes the session and quits Chrome.
 
 ### `list_sessions` / `list-sessions`
-Lists all open sessions with their IDs and profiles.
+Lists all open sessions with their IDs, profiles, and live status.
+
+Each session entry includes a `status` field:
+- `"alive"` — Chrome process is running and responsive
+- `"dead"` — Chrome process has exited (session can be closed and recreated)
 
 ### `list_profiles` / `list-profiles`
 Lists configured profiles from `~/.pagerunner/config.toml`.
@@ -55,8 +59,10 @@ pagerunner navigate <session-id> <target-id> https://github.com
 ### `wait_for` / `wait-for`
 Waits for a condition before proceeding:
 - `--selector <css>` — element appears in DOM
-- `--url <pattern>` — URL contains substring  
+- `--url <pattern>` — URL contains substring
 - `--ms <n>` — fixed delay in milliseconds
+
+On success, the response includes `stability_ms` — the elapsed time in milliseconds from when `wait_for` was called to when the condition became true. Useful for measuring page load and SPA transition times.
 
 ---
 
@@ -75,6 +81,60 @@ Executes JavaScript in the page context and returns the result as JSON.
 
 ```bash
 pagerunner evaluate <session-id> <target-id> "document.title"
+```
+
+When JavaScript execution fails, the error response includes recent console output and uncaught exceptions from the tab, giving you immediate visibility into what went wrong:
+
+```json
+{
+  "ok": false,
+  "error": "...",
+  "error_type": "cdp_error",
+  "recovery_hint": "...",
+  "console_errors": [
+    { "level": "error", "text": "Uncaught TypeError: ...", "url": "...", "line": 42, "timestamp_ms": 1234567890 }
+  ],
+  "exceptions": [
+    { "text": "...", "url": "...", "line": 10, "timestamp_ms": 1234567891 }
+  ]
+}
+```
+
+---
+
+## Diagnostics
+
+### `get_network_log` / `get-network-log`
+Returns recent network requests and responses for a tab, captured via CDP events.
+
+**Parameters:**
+| Name | Type | Description |
+|------|------|-------------|
+| `session_id` | string | Session ID |
+| `target_id` | string | Tab target ID |
+| `limit` | number | Max entries to return (default: 50) |
+
+Each entry includes the request URL, method, HTTP status, content type, and timing. Use this to debug API calls, inspect auth headers, or diagnose failed requests without opening DevTools.
+
+```bash
+pagerunner get-network-log <session-id> <target-id>
+pagerunner get-network-log <session-id> <target-id> --limit 20
+```
+
+### `get_console_log` / `get-console-log`
+Returns recent `console.*` output and uncaught exceptions for a tab.
+
+**Parameters:**
+| Name | Type | Description |
+|------|------|-------------|
+| `session_id` | string | Session ID |
+| `target_id` | string | Tab target ID |
+| `limit` | number | Max entries to return (default: 50) |
+
+Entries include the log level (`log`, `warn`, `error`, `debug`, `info`), message text, source URL, and line number. Exceptions include the error text and stack location.
+
+```bash
+pagerunner get-console-log <session-id> <target-id>
 ```
 
 ---
@@ -143,7 +203,37 @@ These are available as CLI subcommands but not exposed as MCP tools:
 | `pagerunner mcp` | Start as MCP server (stdio transport) |
 | `pagerunner daemon` | Start shared daemon process |
 | `pagerunner audit` | Query the audit log |
-| `pagerunner init` | Create a starter config |
+| `pagerunner init` | Create a starter `~/.pagerunner/config.toml` |
 | `pagerunner detect-profiles` | Discover Chrome profiles |
 | `pagerunner example-config` | Print example config.toml |
 | `pagerunner download-model` | Download NER model (requires `--features ner` build) |
+
+---
+
+## Error responses
+
+All tools return a JSON envelope. On failure:
+
+```json
+{
+  "ok": false,
+  "error": "human-readable message",
+  "error_type": "session_not_found",
+  "recovery_hint": "Call open_session to start a new browser session, then retry with the new session_id."
+}
+```
+
+**`error_type` values:**
+
+| Value | Meaning |
+|-------|---------|
+| `session_not_found` | No session with that ID exists |
+| `session_dead` | Session exists but Chrome has exited |
+| `chrome_unreachable` | Could not connect to Chrome |
+| `selector_not_found` | CSS selector matched no element |
+| `navigation_timeout` | Page load or wait condition timed out |
+| `permission_denied` | Action blocked by session security policy |
+| `validation_error` | Invalid or missing parameter |
+| `cdp_error` | Chrome DevTools Protocol error |
+| `io_error` | Filesystem error |
+| `internal_error` | Unexpected internal error |
