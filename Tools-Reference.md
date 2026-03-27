@@ -1,5 +1,5 @@
 
-All 29 tools are available both as MCP tools (when Claude Code is connected) and as direct CLI subcommands.
+All 33 tools are available both as MCP tools (when Claude Code is connected) and as direct CLI subcommands.
 
 ## Session management
 
@@ -142,16 +142,24 @@ pagerunner get-console-log <session-id> <target-id>
 ## Interactions
 
 ### `click` / `click`
-Clicks an element by CSS selector.
+Clicks an element by CSS selector. When the selector matches nothing, automatically tries fallback strategies before giving up (v0.5.0+):
+
+1. `[data-testid*="hint"]` — where hint is derived from the selector name
+2. `[aria-label*="hint"]`
+3. Button and link text content containing the hint
+
+```bash
+pagerunner click <session-id> <target-id> ".create-issue-btn"
+```
 
 ### `type_text` / `type-text`
 Types text character-by-character (simulates keyboard input). Accepts a `--selector` to focus first. In tokenize mode, token-shaped values are de-tokenized before typing.
 
 ### `fill` / `fill`
-Sets an input or textarea's value directly (faster than `type_text` for long values). De-tokenizes PII tokens in tokenize mode.
+Sets an input or textarea's value directly (faster than `type_text` for long values). De-tokenizes PII tokens in tokenize mode. Applies the same selector fallback chain as `click` (v0.5.0+).
 
 ### `select` / `select`
-Selects an option in a `<select>` element by value.
+Selects an option in a `<select>` element by value. Applies the selector fallback chain (v0.5.0+).
 
 ### `scroll` / `scroll`
 Scrolls the page or a specific element. Use `--x`/`--y` for pixel offsets, `--selector` to target a scrollable element.
@@ -191,6 +199,82 @@ Saves the list of open tabs and their URLs.
 
 ### `restore_tab_state` / `restore-tab-state`
 Re-opens all saved tabs.
+
+---
+
+## Site intelligence
+
+See [Site Intelligence](Site-Intelligence) for a full guide. These four tools form the site intelligence API.
+
+### `get_site_knowledge` / `get-site-knowledge`
+Returns the accumulated knowledge for a site origin: adapters, selectors, auth token kinds, and (v0.5.0+) discovered endpoints with schema information.
+
+```bash
+pagerunner get-site-knowledge https://linear.app
+```
+
+Returns `null` if no knowledge has been collected for this origin yet.
+
+### `register_adapter` / `register-adapter`
+Stores a named JavaScript adapter for a site. The adapter runs inside the browser session with access to `fetch()` and the session's cookies and auth headers.
+
+```bash
+pagerunner register-adapter <origin> <name> <description> <js-code>
+```
+
+**Parameters:**
+| Name | Type | Description |
+|------|------|-------------|
+| `origin` | string | Site origin, e.g. `https://linear.app` |
+| `name` | string | Adapter name, unique per origin |
+| `description` | string | Human-readable description shown to the agent |
+| `js_code` | string | JS function body (max 64 KB) |
+
+The JS body receives `params` (caller-supplied object) and `session` (`{ origin }`). Use `return` or `await` to return a value. Throw an `Error` to signal failure.
+
+### `generate_adapter` / `generate-adapter` _(v0.5.0)_
+Generates a JavaScript adapter for a site using the Claude API (`claude-sonnet-4-6`), based on observed network traffic and endpoint knowledge. Requires `ANTHROPIC_API_KEY`.
+
+```bash
+pagerunner generate-adapter <origin> <name> [--description <desc>]
+```
+
+**Parameters:**
+| Name | Type | Description |
+|------|------|-------------|
+| `origin` | string | Site origin |
+| `name` | string | Adapter name |
+| `description` | string | Optional description — helps Claude understand intent |
+
+The generated adapter is stored immediately and is callable via `call_site_api`. The more network traffic pagerunner has observed for the origin before calling this, the better the generated adapter.
+
+### `call_site_api` / `call-site-api`
+Executes a stored adapter in the browser session.
+
+```bash
+pagerunner call-site-api <session-id> <target-id> <origin> <name> [--params <json>]
+```
+
+**Parameters:**
+| Name | Type | Description |
+|------|------|-------------|
+| `session_id` | string | Active session ID |
+| `target_id` | string | Tab target ID |
+| `origin` | string | Site origin |
+| `name` | string | Adapter name |
+| `params` | object | Passed to the adapter as `params` |
+
+If the adapter has been marked stale (3+ consecutive failures), the response is:
+
+```json
+{
+  "error": "Adapter 'name' is stale...",
+  "adapter_status": "stale_using_dom_fallback",
+  "site_changed": null
+}
+```
+
+Background regeneration is triggered automatically if `ANTHROPIC_API_KEY` is set.
 
 ---
 

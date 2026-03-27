@@ -25,6 +25,17 @@ Pagerunner is an agent-first browser orchestration MCP server — giving AI agen
 - [Tab state](Tools-Reference#tab-state) — `save_tab_state`, `restore_tab_state`
 - [CLI-only commands](Tools-Reference#cli-only-commands)
 
+### [Site Intelligence](Site-Intelligence)
+
+- [What are adapters?](Site-Intelligence#adapters) — reusable JS functions that call site APIs using your session credentials
+- [Registering adapters manually](Site-Intelligence#registering-adapters-manually-v040) — `register_adapter`
+- [Generating adapters automatically](Site-Intelligence#generating-adapters-automatically-v050) — `generate_adapter` (requires `ANTHROPIC_API_KEY`)
+- [Calling adapters](Site-Intelligence#calling-adapters) — `call_site_api`
+- [Passive endpoint discovery](Site-Intelligence#passive-endpoint-discovery-v050) — network traffic → endpoint map with schema inference
+- [Selector resilience](Site-Intelligence#selector-resilience-v050) — fallback to data-testid / aria-label / text
+- [Adapter staleness detection](Site-Intelligence#adapter-staleness-detection-v050) — auto-regeneration when adapters break
+- [Fragility warnings](Site-Intelligence#fragility-warnings) — selector health tracking
+
 ### [Anonymization Guide](Anonymization-Guide)
 
 - [Enabling anonymization](Anonymization-Guide#enabling-anonymization)
