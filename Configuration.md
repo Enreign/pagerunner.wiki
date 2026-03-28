@@ -1,0 +1,161 @@
+
+Pagerunner configuration lives at `~/.pagerunner/config.toml`. Run `pagerunner init` to generate it automatically, or `pagerunner example-config` to print an annotated template.
+
+---
+
+## Chrome Profiles
+
+```toml
+[[profiles]]
+name = "personal"
+display_name = "Alice (alice@gmail.com)"
+user_data_dir = "/Users/alice/Library/Application Support/Google/Chrome/Default"
+
+[[profiles]]
+name = "work"
+display_name = "Alice Work (alice@corp.com)"
+user_data_dir = "/Users/alice/Library/Application Support/Google/Chrome/Profile 1"
+kind = "agent"
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `name` | Yes | Short identifier used in CLI and MCP calls |
+| `display_name` | Yes | Human-readable label shown in UI and tool responses |
+| `user_data_dir` | Yes | Absolute path to the Chrome profile directory |
+| `kind` | No | `"personal"` (default) or `"agent"` — affects macOS menu bar display |
+
+> **Chrome profile lock:** Chrome locks a profile directory while a browser window is open on it. Close the Chrome window for that profile before opening a Pagerunner session.
+
+### Profile Kinds
+
+The optional `kind` field distinguishes your own browsing profiles from dedicated agent profiles:
+
+- `"personal"` (default when omitted) — displays with colorful Chrome-style icon in the menu bar
+- `"agent"` — displays with a muted grey icon; grouped separately in the menu bar Overview
+
+Typical setup: one or more `personal` profiles for your own accounts, and one or more `agent` profiles backed by isolated Chrome data directories (no personal cookies or history).
+
+---
+
+## Security Defaults
+
+```toml
+[security]
+# Restrict all sessions to these domains by default
+allowed_domains = ["github.com", "api.github.com"]
+
+# Cap navigations per session (omit for unlimited)
+max_navigations = 100
+
+# Strip hidden elements and HTML from get_content (default: true)
+sanitize_content = true
+
+# Warn on prompt injection patterns (default: true)
+scan_injections = true
+```
+
+Session-level params in `open_session` override these defaults. A session can only narrow the server-level allowlist, never expand it.
+
+---
+
+## Anonymization Profiles
+
+Named profiles let you define per-domain anonymization rules reusable across sessions.
+
+```toml
+[[anonymization.profiles]]
+name = "jira-work"
+domains = ["jira.acme.com", "*.atlassian.net"]
+mode = "tokenize"
+entities = ["EMAIL", "PHONE", "CREDIT_CARD"]
+custom_patterns = [
+  { name = "JIRA_CODE", pattern = "(?:PROJ|INFRA)-\\d+" },
+]
+```
+
+| Field | Description |
+|-------|-------------|
+| `name` | Profile identifier used in `anonymization_profile` param |
+| `domains` | Domain patterns this profile applies to (glob supported) |
+| `mode` | `"tokenize"` or `"redact"` |
+| `entities` | Entity types to detect (see [[Anonymization]] for full list) |
+| `custom_patterns` | Additional regex patterns — each requires `name` and `pattern` |
+
+Use in `open_session`:
+
+```json
+{ "profile": "work", "anonymize": true, "anonymization_profile": "jira-work" }
+```
+
+---
+
+## NER Configuration
+
+Controls the optional Named Entity Recognition feature (requires `--features ner` build).
+
+```toml
+[ner]
+enabled = false          # set to false to disable NER even in --features ner builds
+# model_path = "~/.pagerunner/models/ner.onnx"   # override model location
+```
+
+When NER is enabled and `anonymize: true` is set, PERSON and ORG names are detected in addition to the regex-based entities.
+
+---
+
+## File Locations
+
+| Path | Description |
+|------|-------------|
+| `~/.pagerunner/config.toml` | Profile and security configuration |
+| `~/.pagerunner/state.db` | Encrypted ReDB — sessions, KV, snapshots, site knowledge, audit copy |
+| `~/.pagerunner/audit.log` | Append-only JSON-lines audit log (mode 0600) |
+| `~/.pagerunner/daemon.sock` | Unix domain socket used by the daemon |
+| `~/.pagerunner/daemon.log` | Daemon stdout/stderr when running as a service |
+| `~/.pagerunner/models/ner.onnx` | NER model (downloaded via `pagerunner download-model`) |
+
+---
+
+## Full Annotated Example
+
+```toml
+# ~/.pagerunner/config.toml
+
+# --- Chrome profiles ---
+
+[[profiles]]
+name = "personal"
+display_name = "Alice (alice@gmail.com)"
+user_data_dir = "/Users/alice/Library/Application Support/Google/Chrome/Default"
+# kind = "personal"  # default — omit or set explicitly
+
+[[profiles]]
+name = "agent-1"
+display_name = "Agent 1"
+user_data_dir = "/Users/alice/Library/Application Support/Google/Chrome/Agent1"
+kind = "agent"
+
+# --- Security defaults ---
+
+[security]
+# allowed_domains = []         # leave empty to allow all domains (default)
+sanitize_content = true        # strip hidden elements and HTML (default: true)
+scan_injections = true         # warn on injection patterns (default: true)
+
+# --- Anonymization profiles ---
+
+[[anonymization.profiles]]
+name = "jira-work"
+domains = ["jira.acme.com", "*.atlassian.net"]
+mode = "tokenize"
+entities = ["EMAIL", "PHONE", "CREDIT_CARD"]
+custom_patterns = [
+  { name = "JIRA_CODE", pattern = "(?:PROJ|INFRA)-\\d+" },
+]
+
+# --- NER ---
+
+[ner]
+enabled = true   # true = use NER when --features ner build is present (default)
+```

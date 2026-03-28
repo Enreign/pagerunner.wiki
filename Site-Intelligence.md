@@ -1,217 +1,232 @@
-Site intelligence is pagerunner's persistent learning layer — it remembers what works on a given site across sessions and lets agents interact with site APIs directly, bypassing the DOM entirely for fast, reliable automation.
 
-Introduced in **v0.4.0** (site intelligence tier) and extended in **v0.5.0** (auto-expansion pipeline).
+The site intelligence tier adds a persistent learning layer on top of raw browser automation. Pagerunner remembers which CSS selectors work reliably, vaults auth tokens it sees in network traffic, and lets agents store JavaScript adapters that call site APIs directly — bypassing the DOM entirely for faster, more stable interactions.
+
+All site knowledge is stored in the encrypted `site_knowledge` table in `~/.pagerunner/state.db`, keyed by origin (e.g. `https://linear.app`). Entries expire 90 days after the last write.
 
 ---
 
 ## Overview
 
-Traditional browser automation drives every action through the DOM: find an element, click it, read the result. This is fragile — selectors break when UIs change — and slow compared to calling a site's own API directly.
-
-Site intelligence adds three capabilities:
-
-1. **Adapters** — reusable JavaScript functions that call a site's API using the browser session's credentials. Write once, call many times.
-2. **Passive endpoint discovery** (v0.5.0) — every completed network request is observed and classified. pagerunner builds a map of the site's API shape automatically.
-3. **Selector resilience** (v0.5.0) — when a CSS selector fails, `click`/`fill`/`select` automatically try `data-testid`, `aria-label`, and text-content alternatives before giving up.
+| Capability | What it does |
+|-----------|--------------|
+| **JS adapters** | Store `fetch()`-based functions that call a site's API directly, without DOM interaction |
+| **Seed adapters** | Built-in trusted adapters for GitHub, Linear, Jira, Notion, Gmail |
+| **Auth token detection** | Automatically vaults Bearer/API-key tokens seen in network traffic |
+| **Selector stability** | Tracks success/failure rates for CSS selectors; warns when one becomes fragile |
+| **Schema inference** | `get_site_knowledge` returns what Pagerunner has learned about any origin |
 
 ---
 
-## Site knowledge store
+## JS Adapters
 
-pagerunner maintains a per-origin knowledge store in the encrypted `~/.pagerunner/state.db`. Data is keyed by origin (e.g. `https://linear.app`) and persists across sessions.
+### Why adapters?
 
-Each entry holds:
-- **Adapters** — named JS function bodies with descriptions, schemas, and usage stats
-- **Selectors** — cumulative success/failure counts per CSS selector
-- **Auth tokens** — vault references to detected auth tokens (never raw values)
-- **Endpoints** (v0.5.0) — observed API endpoints with path patterns, API kind, CRUD classification, and inferred JSON Schema
+DOM-based interactions break when UIs change. Many sites have stable internal APIs that can be called directly from the browser tab using `fetch()`. Adapters capture these API calls once, store them, and let agents reuse them reliably.
 
-View the current knowledge for a site:
+### How adapters work
+
+An adapter is a JavaScript function body that receives two arguments:
+- `params` — a JSON object passed by the agent at call time
+- `session` — read-only context: `{ origin: string }`
+
+The adapter runs inside the browser tab via `AsyncFunction`, which means it inherits the tab's cookies and auth tokens automatically — no credentials need to be passed.
+
+Example adapter body (stored as `js_code`):
+
+```js
+const res = await fetch('https://api.linear.app/graphql', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    query: `mutation CreateComment($issueId: String!, $body: String!) {
+      commentCreate(input: { issueId: $issueId, body: $body }) {
+        success comment { id createdAt }
+      }
+    }`,
+    variables: { issueId: params.issue_id, body: params.body }
+  })
+});
+return res.json();
+```
+
+---
+
+## `get_site_knowledge`
+
+Returns everything Pagerunner knows about an origin: adapters, selector reliability scores, and detected auth token kinds.
 
 ```bash
 pagerunner get-site-knowledge https://linear.app
 ```
 
+Returns:
+- **Adapters** — name, description, `js_code` (wrapped in `<<<ADAPTER_CODE>>>` markers), `trusted`, usage stats
+- **Selectors** — sorted by reliability score (`successes / total`) descending, with failure counts
+- **Auth tokens** — token kinds detected (e.g. `bearer`) and vault refs — never raw values
+
+Returns `null` (not an error) if no entry exists for the origin.
+
 ---
 
-## Adapters
+## `register_adapter`
 
-### What an adapter is
-
-An adapter is a named JavaScript function body that runs inside the browser session. It has access to `fetch()` with the session's full cookie jar and auth headers — so it can call authenticated APIs as the logged-in user.
-
-```javascript
-// Example adapter: "list_issues"
-const resp = await fetch('/api/issues?' + new URLSearchParams({ teamId: params.team_id }));
-if (!resp.ok) throw new Error('HTTP ' + resp.status);
-const data = await resp.json();
-return data.nodes ?? data;
-```
-
-Adapters receive two arguments:
-- `params` — the object passed by the caller
-- `session` — `{ origin: "https://..." }` (the site origin)
-
-### Seed adapters
-
-Some sites ship with built-in ("seed") adapters. Seed adapters are loaded automatically when you first call `get_site_knowledge` or `call_site_api` for a known origin. They are marked `trusted: true` and cannot be overwritten by `register_adapter`.
-
-### Registering adapters manually (v0.4.0+)
-
-Use `register_adapter` to store an adapter you wrote yourself:
+Store an agent-written adapter for an origin.
 
 ```bash
-pagerunner register-adapter https://linear.app list_issues \
-  "List issues for a team" \
-  'const resp = await fetch("/api/issues?teamId=" + params.team_id);
-   if (!resp.ok) throw new Error("HTTP " + resp.status);
-   return (await resp.json()).nodes;'
+pagerunner register-adapter \
+  --origin https://linear.app \
+  --name create-comment \
+  --description "Create a comment on a Linear issue" \
+  --js-code "$(cat adapter.js)"
 ```
 
-**Parameters:**
-| Name | Type | Description |
-|------|------|-------------|
-| `origin` | string | Site origin, e.g. `https://linear.app` |
-| `name` | string | Adapter name, unique per origin |
-| `description` | string | Human-readable description shown to the agent |
-| `js_code` | string | JS function body (max 64 KB) |
-
-### Generating adapters automatically (v0.5.0+)
-
-With `ANTHROPIC_API_KEY` set, pagerunner can generate an adapter for you using observed endpoint knowledge:
-
-```bash
-# Browse normally first — let pagerunner observe network traffic
-pagerunner navigate $SESSION $TAB https://linear.app/team/ENG/issues
-pagerunner wait-for $SESSION $TAB --selector ".issue-list"
-
-# Generate an adapter from what was observed
-pagerunner generate-adapter https://linear.app list_issues \
-  --description "List issues for a team"
-```
-
-The generated adapter is stored immediately and is callable via `call_site_api`. Under the hood:
-1. pagerunner builds a prompt containing the origin, all observed endpoints (with API kind, CRUD classification, and schema), and existing adapters
-2. Sends to `claude-sonnet-4-6`
-3. Stores the returned function body as a new adapter
-
-The more the site is used before calling `generate-adapter`, the better the endpoint map and the higher-quality the generated adapter.
-
-### Calling adapters
-
-```bash
-pagerunner call-site-api <session-id> <target-id> https://linear.app list_issues \
-  --params '{"team_id": "ENG"}'
-```
-
-**Parameters:**
-| Name | Type | Description |
-|------|------|-------------|
-| `session_id` | string | Active session ID |
-| `target_id` | string | Tab target ID |
-| `origin` | string | Site origin |
-| `name` | string | Adapter name |
-| `params` | object | Passed to the adapter as `params` |
-
-The adapter executes in the tab's JavaScript context, with the session's credentials available via `fetch()`.
-
----
-
-## Passive endpoint discovery (v0.5.0)
-
-Every network request completed in a pagerunner session is automatically observed and classified:
-
-| What's captured | Details |
-|----------------|---------|
-| **Path pattern** | `/users/42` → `/users/{id}` — numeric IDs, UUIDs, hex IDs, project codes (e.g. `ABC-123`) all normalized |
-| **API kind** | REST (default), GraphQL (body has `query`/`mutation`), tRPC (`/trpc/` in path) |
-| **CRUD operation** | `GET /users` → GetList, `GET /users/{id}` → GetItem, `POST` → Create, `PUT`/`PATCH` → Update, `DELETE` → Delete |
-| **JSON Schema** | Inferred from response bodies; merged across observations with confidence tracking |
-| **Schema confidence** | Provisional (1–2 observations) → Likely (3–5) → Confirmed (6+) |
-
-Static assets (`.js`, `.css`, images, fonts) and known CDN paths are skipped automatically.
-
-View what was discovered:
-
-```bash
-pagerunner get-site-knowledge https://linear.app | jq '.endpoints[] | {key, observations, has_schema}'
-```
-
----
-
-## Selector resilience (v0.5.0)
-
-`click`, `fill`, and `select` now try multiple strategies when `document.querySelector` returns nothing:
-
-1. Try the original selector exactly
-2. Extract a semantic hint from the selector (e.g. `.create-issue-btn` → `"create issue btn"`)
-3. Try `[data-testid*="hint"]`
-4. Try `[aria-label*="hint"]`
-5. Try button/link text content contains hint (`click` only)
-
-If any fallback matches, the action succeeds. The response includes `_fallback: true` when a fallback strategy was used. This means automation keeps working through minor UI changes without manual selector updates.
-
----
-
-## Adapter staleness detection (v0.5.0)
-
-pagerunner tracks how many times an adapter fails consecutively:
-
-| Consecutive failures | Behaviour |
-|---------------------|-----------|
-| 1–2 | Adapter executes normally; failure recorded |
-| 3+ | Adapter is marked `is_stale: true` |
-| Stale on next call | Returns `adapter_status: "stale_using_dom_fallback"` immediately; triggers background regeneration if `ANTHROPIC_API_KEY` is set |
-
-When more than 50% of a site's adapters are stale, the response also includes a `site_changed` warning — a signal to the agent that the site's API may have changed significantly.
-
-Background regeneration happens in a `tokio::spawn` task: pagerunner calls `generate_adapter` using the current endpoint map and replaces the stale code once Claude responds. The next `call_site_api` call uses the fresh adapter.
-
----
-
-## Fragility warnings
-
-pagerunner tracks selector success/failure rates across sessions. When a selector has a high failure rate, `click`, `fill`, and `select` include a `_warning` in their response:
+Via MCP:
 
 ```json
 {
-  "ok": true,
-  "selector": ".submit-button",
-  "_warning": "Selector has 73% failure rate (8 failures, 3 successes). Consider using a more stable selector.",
-  "_stability_score": 0.27
+  "origin": "https://linear.app",
+  "name": "create-comment",
+  "description": "Create a comment on a Linear issue",
+  "js_code": "const res = await fetch(...); return res.json();",
+  "params_schema": {
+    "type": "object",
+    "properties": {
+      "issue_id": { "type": "string" },
+      "body": { "type": "string" }
+    },
+    "required": ["issue_id", "body"]
+  }
 }
 ```
 
-This warning also appears in error responses — if a selector fails on a site where it has a history of failures, the error message includes the warning text as a hint.
+Limits: `js_code` max 64 KB, `name` max 128 characters, `description` max 1 KB.
+
+`params_schema` is stored as documentation — it is not validated at runtime.
+
+Trusted seed adapters cannot be overwritten. Use a different name to register a custom variant.
 
 ---
 
-## Complete workflow example
+## `call_site_api`
+
+Execute a stored adapter in a browser tab.
 
 ```bash
-export SESSION=$(pagerunner open-session personal | jq -r '.session_id')
-export TAB=$(pagerunner list-tabs $SESSION | jq -r '.[0].target_id')
-
-# 1. Navigate to the site — let pagerunner observe network traffic passively
-pagerunner navigate $SESSION $TAB https://myapp.example.com
-pagerunner wait-for $SESSION $TAB --selector ".dashboard" --ms 5000
-
-# Browse around to build up endpoint knowledge
-pagerunner click $SESSION $TAB ".issues-nav"
-pagerunner wait-for $SESSION $TAB --selector ".issue-list"
-
-# 2. See what was discovered
-pagerunner get-site-knowledge https://myapp.example.com | jq '{adapters: (.adapters | keys), endpoints: [.endpoints[] | .key]}'
-
-# 3. Generate an adapter
-export ANTHROPIC_API_KEY=sk-ant-...
-pagerunner generate-adapter https://myapp.example.com get_issues \
-  --description "Fetch all open issues"
-
-# 4. Use it directly — no DOM interaction needed
-pagerunner call-site-api $SESSION $TAB https://myapp.example.com get_issues \
-  --params '{"status": "open"}'
-
-# 5. Site changes — adapter fails 3 times, gets flagged stale, regenerated in background
-# Next call uses the regenerated adapter automatically
+pagerunner call-site-api $SESSION $TAB \
+  --origin https://linear.app \
+  --name create-comment \
+  --params '{"issue_id":"LNY-42","body":"Looks good!"}'
 ```
+
+Security checks (all must pass before execution):
+
+1. **Tool permission** — `call_site_api` must be permitted in this session
+2. **Origin match** — the tab's current origin must match the adapter's registered origin
+3. **Allowed domains** — if the session has `allowed_domains`, the adapter's origin must match
+4. **Timeout** — 30-second hard cap
+5. **Anonymization** — if enabled, result passes through the PII pipeline
+6. **Prompt injection** — result is wrapped in `<<<UNTRUSTED_WEB_CONTENT>>>` markers
+
+---
+
+## `generate_adapter`
+
+Automatically generate an adapter using Claude, based on observed network traffic.
+
+```bash
+ANTHROPIC_API_KEY=sk-... pagerunner generate-adapter \
+  --origin https://linear.app \
+  --name create-issue \
+  --description "Create a new Linear issue with title and description"
+```
+
+Requires:
+- `ANTHROPIC_API_KEY` environment variable
+- An active session on the origin with recent network traffic (use `get_network_log` to confirm)
+
+The generated adapter is stored immediately and available via `call_site_api`.
+
+**Workflow:** navigate to the site, perform the action manually once while Pagerunner captures the network log, then call `generate_adapter` to produce a reusable adapter from the observed API call.
+
+---
+
+## Seed Adapters
+
+Seed adapters are compiled into the binary (`src/adapters/`), marked `trusted: true`, and cannot be overwritten. They are loaded on first use for their origin.
+
+| Site | Adapters |
+|------|----------|
+| GitHub | `list-issues`, `create-issue`, `search-issues` |
+| Linear | `create-issue`, `create-comment`, `update-status` |
+| Jira | `create-issue`, `transition-issue` |
+| Notion | `create-page`, `append-block` |
+| Gmail | `list-messages`, `get-message` |
+
+Use `get_site_knowledge` to inspect the full adapter list and their schemas for any of these origins.
+
+---
+
+## Auth Token Detection
+
+Pagerunner automatically detects auth tokens in network traffic and vaults them — before the event is written to the network log ring buffer.
+
+| Detected pattern | Kind stored |
+|-----------------|-------------|
+| `Authorization: Bearer <token>` | `bearer` |
+| `Authorization: Basic <base64>` | `basic` |
+| `X-API-Key: <value>` or `X-Auth-Token: <value>` | `api_key` |
+| `Cookie:` containing `session=`, `token=`, or `auth=` | `session_cookie` |
+
+Raw token values are never stored in the ring buffer, audit log, or tool responses. `get_site_knowledge` returns only vault refs (e.g. `"site_vault:a3f9b2"`).
+
+If a token for the same `(origin, kind)` already exists, it is overwritten — handling token rotation automatically.
+
+Audit event: `AuthTokenDetected { origin, kind }` — no value, no ref.
+
+---
+
+## Selector Stability Tracking
+
+Every `click`, `fill`, and `select` call updates per-selector success/failure counters in site knowledge, keyed by the tab's current origin.
+
+- **On success:** `successes += 1`, `last_seen = now`
+- **On failure** (element not found, timeout): `failures += 1`, `last_seen = now`
+
+When a selector has a failure rate above 30% and has been used at least 5 times, the tool response includes:
+
+```json
+{
+  "_warning": "Selector '.submit-btn' has a 40% failure rate (8/20 uses) on https://linear.app — consider finding a more stable selector",
+  "_hint": "Use get_site_knowledge('https://linear.app') to see alternative selectors with better reliability"
+}
+```
+
+`get_site_knowledge` returns selectors sorted by reliability score (highest first), so agents can pick the most reliable option for a site.
+
+---
+
+## TTL and Pruning
+
+| Rule | Deadline |
+|------|---------|
+| Entire site knowledge entry | 90 days after `last_updated` |
+| Adapter never called (`last_used == 0`) | 30 days from registration |
+
+Pruning is lazy — expired entries are removed when read (`get_site_knowledge`, `call_site_api`), not by a background task.
+
+---
+
+## Threat Model
+
+| Threat | Mitigation |
+|--------|-----------|
+| Raw auth tokens in logs | Encrypted at network ingestion; vault refs only in DB and responses |
+| Adapter running on wrong origin | Origin-vs-tab check before execution |
+| Adapter bypassing allowed_domains | Allowed-domains check on adapter origin |
+| Arbitrary outbound fetches from adapter | Same trust level as `evaluate()` — explicitly documented |
+| Prompt injection via adapter result | `<<<UNTRUSTED_WEB_CONTENT>>>` wrapping |
+| Prompt injection via adapter code | `js_code` individually wrapped in `<<<ADAPTER_CODE>>>` in `get_site_knowledge` |
+| Seed adapter tampering | Compiled into binary; `trusted: true` blocks `register_adapter` overwrite |
+| Hung adapter | 30-second hard timeout |
+| Oversized entries | Selector cap 2 KB; adapter code cap 64 KB; name cap 128 chars |
+| Sensitive data in audit log | `js_code` and `params` never logged |

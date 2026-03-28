@@ -1,66 +1,89 @@
-Pagerunner is an agent-first browser orchestration MCP server — giving AI agents full control of a real Chrome browser using your existing profiles, with all their cookies, saved passwords, and history.
+Pagerunner is a Chrome browser automation MCP server for AI agents. It drives a real Chrome instance via the Chrome DevTools Protocol (CDP), using your existing Chrome profiles — complete with cookies, saved passwords, and browsing history.
 
-## Contents
+Connect it to Claude Code (or any MCP-compatible client) and your agent can navigate, click, fill forms, take screenshots, run JavaScript, and interact with authenticated web apps without manual login.
 
-### [Installation & Setup](Installation-and-Setup)
+**Current version: v0.5.0**
 
-- [Prerequisites](Installation-and-Setup#prerequisites)
-- [Build from source](Installation-and-Setup#build-from-source)
-  - [NER anonymization build (PERSON/ORG detection)](Installation-and-Setup#optional-ner-anonymization-personorg-detection)
-- [Configure Chrome profiles](Installation-and-Setup#configure-chrome-profiles)
-- [Connect to Claude Code](Installation-and-Setup#connect-to-claude-code)
-- [Multi-session mode (daemon)](Installation-and-Setup#multi-session-mode-daemon)
-- [Verify installation](Installation-and-Setup#verify-installation)
+---
 
-### [Tools Reference](Tools-Reference)
+## Key Features
 
-- [Session management](Tools-Reference#session-management) — `open_session`, `close_session`, `list_sessions`, `list_profiles`
-- [Tab management](Tools-Reference#tab-management) — `list_tabs`, `new_tab`
-- [Navigation](Tools-Reference#navigation) — `navigate`, `wait_for`
-- [Content](Tools-Reference#content) — `get_content`, `screenshot`, `evaluate`
-- [Diagnostics](Tools-Reference#diagnostics) — `get_network_log`, `get_console_log`
-- [Interactions](Tools-Reference#interactions) — `click`, `type_text`, `fill`, `select`, `scroll`
-- [KV store](Tools-Reference#kv-store) — `kv_set`, `kv_get`, `kv_delete`, `kv_list`, `kv_clear`
-- [Snapshots](Tools-Reference#snapshots) — `save_snapshot`, `restore_snapshot`, `list_snapshots`, `delete_snapshot`
-- [Tab state](Tools-Reference#tab-state) — `save_tab_state`, `restore_tab_state`
-- [CLI-only commands](Tools-Reference#cli-only-commands)
+| Feature | Description |
+|---------|-------------|
+| **38 MCP tools** | Session management, navigation, interactions, snapshots, KV store, network log, site intelligence |
+| **Real Chrome profiles** | Uses your actual cookies and saved passwords — no re-authentication needed |
+| **PII anonymization** | Tokenize or redact EMAIL, PHONE, CREDIT_CARD, SSN, IBAN, IP — plus PERSON/ORG via NER |
+| **Security layer** | SSRF protection, domain allowlisting, prompt injection sanitization, audit log |
+| **Daemon mode** | Share one browser state across multiple Claude Code windows |
+| **Site intelligence** | JS adapters for direct API calls, auth token detection, selector stability tracking |
+| **Session checkpoints** | Save and restore complete browser state (tabs + cookies + localStorage) |
+| **Network + console log** | Inspect HTTP requests and JS console output in any tab |
+| **macOS menu bar app** | Native Swift companion — manage sessions without touching the terminal |
 
-### [Site Intelligence](Site-Intelligence)
+---
 
-- [What are adapters?](Site-Intelligence#adapters) — reusable JS functions that call site APIs using your session credentials
-- [Registering adapters manually](Site-Intelligence#registering-adapters-manually-v040) — `register_adapter`
-- [Generating adapters automatically](Site-Intelligence#generating-adapters-automatically-v050) — `generate_adapter` (requires `ANTHROPIC_API_KEY`)
-- [Calling adapters](Site-Intelligence#calling-adapters) — `call_site_api`
-- [Passive endpoint discovery](Site-Intelligence#passive-endpoint-discovery-v050) — network traffic → endpoint map with schema inference
-- [Selector resilience](Site-Intelligence#selector-resilience-v050) — fallback to data-testid / aria-label / text
-- [Adapter staleness detection](Site-Intelligence#adapter-staleness-detection-v050) — auto-regeneration when adapters break
-- [Fragility warnings](Site-Intelligence#fragility-warnings) — selector health tracking
+## Quick Start
 
-### [Anonymization Guide](Anonymization-Guide)
+```bash
+# Install (Homebrew — easiest)
+brew tap enreign/pagerunner && brew install pagerunner
 
-- [Enabling anonymization](Anonymization-Guide#enabling-anonymization)
-- [Tokenize mode](Anonymization-Guide#tokenize-default) — replaces PII with reversible tokens
-- [Redact mode](Anonymization-Guide#redact) — one-way replacement, no vault
-- [Entity types](Anonymization-Guide#entity-types) — EMAIL, PHONE, CREDIT\_CARD, IBAN, SSN, IP, PERSON, ORG
-- [Inline entity selection](Anonymization-Guide#inline-entity-selection)
-- [Named profiles](Anonymization-Guide#named-profiles-configtoml) — per-domain config in config.toml
-- [Screenshots in anonymization mode](Anonymization-Guide#screenshots-in-anonymization-mode)
-- [Audit log](Anonymization-Guide#audit-log)
+# Auto-detect Chrome profiles and write config
+pagerunner init
 
-### [Security Model](Security-Model)
+# Register with Claude Code
+claude mcp add pagerunner "$(which pagerunner)" mcp
+```
 
-- [Network guard](Security-Model#network-guard) — allowed-domains per session
-- [Navigation budget](Security-Model#navigation-budget)
-- [Tool allowlists and blocklists](Security-Model#tool-allowlists-and-blocklists)
-- [Content sanitization and prompt injection](Security-Model#content-sanitization-and-prompt-injection)
-- [Audit log](Security-Model#audit-log)
-- [Database encryption](Security-Model#database-encryption)
-- [Reporting vulnerabilities](Security-Model#reporting-vulnerabilities)
+See [[Installation]] for all install options and full setup instructions.
 
-## Quick links
+---
 
-- [README](https://github.com/Enreign/pagerunner#readme) — overview, features, architecture
+## Wiki Pages
+
+| Page | What it covers |
+|------|---------------|
+| [[Installation]] | Prerequisites, install options, config setup, Claude Code integration, daemon service |
+| [[MCP-Tools-Reference]] | All 38 MCP tools with descriptions and key parameters |
+| [[CLI-Reference]] | All CLI subcommands with usage examples |
+| [[Configuration]] | `config.toml` format, Chrome profiles (personal + agent kinds), anonymization profiles, NER config |
+| [[Site-Intelligence]] | Adapters, `call_site_api`, `register_adapter`, `generate_adapter`, auth token detection, selector stability |
+| [[macOS-Menu-Bar]] | Native menu bar app — install, features, session control, checkpoint management |
+| [[Anonymization]] | PII tokenize/redact modes, entities, named profiles, NER, de-tokenization |
+| [[Security]] | SSRF protection, domain allowlisting, audit log, prompt injection protection |
+
+---
+
+## Architecture at a Glance
+
+```
+Claude Code / MCP client
+        │  stdio (JSON-RPC)
+        ▼
+  pagerunner mcp
+        │
+        ├── state.db (encrypted ReDB) — sessions, KV, snapshots, site knowledge
+        ├── audit.log — append-only JSON-lines (mode 0600)
+        │
+        └── Chrome (CDP over WebSocket)
+               └── your real profile — cookies, passwords, history
+```
+
+The binary exposes the same functionality via both the MCP protocol and direct CLI subcommands. Every MCP tool has a matching CLI equivalent — useful for scripting, testing, and debugging outside an agent session.
+
+---
+
+## Quick Links
+
+- [README](https://github.com/Enreign/pagerunner#readme) — overview, features, example session
 - [CHANGELOG](https://github.com/Enreign/pagerunner/blob/main/CHANGELOG.md) — release history
-- [CONTRIBUTING](https://github.com/Enreign/pagerunner/blob/main/CONTRIBUTING.md) — how to contribute
-- [SECURITY](https://github.com/Enreign/pagerunner/blob/main/SECURITY.md) — reporting vulnerabilities
 - [Issues](https://github.com/Enreign/pagerunner/issues) — bug reports and feature requests
+- [SECURITY.md](https://github.com/Enreign/pagerunner/blob/main/SECURITY.md) — vulnerability reporting
+
+---
+
+## Legal & Responsible Use
+
+Pagerunner automates a browser you own, using your own credentials. You are responsible for complying with the Terms of Service of any website you automate, applicable data protection laws (GDPR, CCPA), and authorized-access requirements.
+
+Use `anonymize: true` for any workflow that processes personal data belonging to other people. See [DISCLAIMER.md](https://github.com/Enreign/pagerunner/blob/main/DISCLAIMER.md) for the full legal disclaimer.
