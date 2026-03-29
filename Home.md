@@ -2,7 +2,7 @@ Pagerunner is a Chrome browser automation MCP server for AI agents. It drives a 
 
 Connect it to Claude Code (or any MCP-compatible client) and your agent can navigate, click, fill forms, take screenshots, run JavaScript, and interact with authenticated web apps without manual login.
 
-**Current version: v0.5.0**
+**Current version: v0.6.0**
 
 ---
 
