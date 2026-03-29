@@ -62,17 +62,7 @@ The app polls `list_sessions` every 2 seconds when the panel is open, 10 seconds
 
 ## Focusing a Chrome Tab
 
-Tapping a tab row in the session detail runs an AppleScript to bring that Chrome tab to the front:
-
-```
-tell application "Google Chrome"
-    bring the window containing the tab with that URL to front
-    set active tab to that tab
-    activate
-end tell
-```
-
-Falls back silently if the tab has navigated away since the last poll.
+Tapping a tab row calls `activate_tab` via the daemon, which uses CDP `Target.activateTarget` to focus both the tab and the Chrome window.
 
 ---
 
@@ -126,11 +116,12 @@ brew install --cask enreign/pagerunner/pagerunner-bar
 Requires Xcode Command Line Tools and Swift 6+.
 
 ```bash
-cd apps/menubar
-swift build -c release
+cd apps/menubar/scripts
+./package.sh           # builds release, creates signed .app bundle
+open Pagerunner.app    # launch from menu bar
 ```
 
-The `.app` bundle is at `.build/release/PagerunnerBar.app`. Copy it to `/Applications/`.
+> **Important:** Do not run `.build/release/PagerunnerBar` directly — the bare binary crashes. macOS requires the `.app` bundle for menu bar apps (notifications, proper lifecycle). Always use `package.sh`.
 
 ### Build scripts
 

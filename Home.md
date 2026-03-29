@@ -14,6 +14,7 @@ Connect it to Claude Code (or any MCP-compatible client) and your agent can navi
 | **Real Chrome profiles** | Uses your actual cookies and saved passwords — no re-authentication needed |
 | **PII anonymization** | Tokenize or redact EMAIL, PHONE, CREDIT_CARD, SSN, IBAN, IP — plus PERSON/ORG via NER |
 | **Security layer** | SSRF protection, domain allowlisting, prompt injection sanitization, audit log |
+| **Session persistence** | Chrome survives daemon restarts — auto-reattach via TCP transport, periodic auto-checkpoints |
 | **Daemon mode** | Share one browser state across multiple Claude Code windows |
 | **Site intelligence** | JS adapters for direct API calls, auth token detection, selector stability tracking |
 | **Session checkpoints** | Save and restore complete browser state (tabs + cookies + localStorage) |

@@ -90,6 +90,32 @@ Use in `open_session`:
 
 ---
 
+## Checkpoints
+
+Controls automatic session checkpointing. Checkpoints capture all open tab URLs and page state, and can be restored later.
+
+```toml
+[checkpoints]
+enabled = true           # enable periodic auto-checkpoints (default: true)
+interval_seconds = 300   # checkpoint interval in seconds (default: 300 = 5 min)
+```
+
+Auto-checkpoints are also saved on every `close_session` (named "Autosave · close"), regardless of this setting.
+
+---
+
+## Retention
+
+Controls how long data is kept.
+
+```toml
+[retention]
+max_snapshot_versions = 10     # per-origin snapshot history; 0 = unlimited (default: 10)
+site_knowledge_ttl_days = 0    # days before site knowledge expires; 0 = never (default: 0)
+```
+
+---
+
 ## NER Configuration
 
 Controls the optional Named Entity Recognition feature (requires `--features ner` build).
@@ -153,6 +179,18 @@ entities = ["EMAIL", "PHONE", "CREDIT_CARD"]
 custom_patterns = [
   { name = "JIRA_CODE", pattern = "(?:PROJ|INFRA)-\\d+" },
 ]
+
+# --- Checkpoints ---
+
+[checkpoints]
+enabled = true           # periodic auto-checkpoints (default: true)
+interval_seconds = 300   # every 5 minutes (default)
+
+# --- Retention ---
+
+[retention]
+max_snapshot_versions = 10     # per-origin snapshot history; 0 = unlimited (default: 10)
+site_knowledge_ttl_days = 0    # 0 = never expire (default)
 
 # --- NER ---
 
