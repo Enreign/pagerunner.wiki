@@ -156,6 +156,14 @@ pkill -f "pagerunner daemon"
 ./scripts/install-launchd.sh
 ```
 
+The script auto-detects the `pagerunner` binary via `which pagerunner` — works with Homebrew, Cargo, or pre-built binary installs. To use a specific path:
+
+```bash
+BINARY=/path/to/pagerunner ./scripts/install-launchd.sh
+```
+
+> **Note:** After installing the LaunchAgent, run `launchctl unload …` + `launchctl load …` *twice* if the daemon doesn't start immediately — the first load registers it, the second starts it. See the log at `~/.pagerunner/daemon.log` if the daemon appears not to start.
+
 Logs at `~/.pagerunner/daemon.log`.
 
 ---

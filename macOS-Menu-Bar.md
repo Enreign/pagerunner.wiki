@@ -5,6 +5,8 @@ The Pagerunner macOS menu bar app is a native Swift companion that lets you mana
 **Tech stack:** Swift 6, SwiftUI + AppKit, macOS 14.0+ (Sonoma)
 **Distribution:** Homebrew cask, or build from source with Swift Package Manager
 
+> **v0.6.1:** Significant reliability improvements — sessions and tabs are now preserved through transient poll failures, and all user-initiated actions (close session/tab, new tab, checkpoint restore) update the UI immediately without waiting for the next poll cycle.
+
 ---
 
 ## What It Shows
@@ -155,6 +157,33 @@ PagerunnerBar/           — app, tray, all SwiftUI/AppKit
 The app communicates with the Pagerunner daemon over `~/.pagerunner/daemon.sock` using the same JSON-lines protocol as the Rust `DaemonClient`. One fresh connection per call — no persistent connection.
 
 No Dock icon — the app sets `LSUIElement = YES` in `Info.plist`.
+
+---
+
+## Reliability & Polling Behaviour
+
+The app polls the daemon every **2 seconds** when the panel is visible and every **10 seconds** when hidden. A concurrent-poll guard ensures a second trigger (e.g. opening the panel mid-poll) never causes two polls to run simultaneously.
+
+### Transient failure handling
+
+The daemon occasionally returns an empty session list during a hiccup (startup, restart, transient socket error). The app distinguishes this from a true "no sessions" state:
+
+- **Empty response when sessions exist** → sessions and their tabs are *preserved* in the UI — no flash of empty state
+- **`list_tabs` failure** → existing tabs for that session are kept rather than cleared
+- **5+ consecutive failures** → daemon is considered stopped; state is cleared and the status banner shows "stopped"
+
+This means the UI remains stable during short daemon restarts or network blips, with the yellow "stale" state appearing only after 3–4 consecutive failures.
+
+### Optimistic UI
+
+User-triggered actions update the UI immediately without waiting for the next poll:
+
+| Action | What happens immediately |
+|--------|--------------------------|
+| **Close session** (× button or confirm dialog) | Session removed from UI |
+| **Close tab** (× button or context menu) | Tab removed from UI |
+| **New tab** (+) | Placeholder "New Tab" added; replaced by real URL on next poll |
+| **Restore checkpoint** | Stale tabs cleared; restored tabs appear on next poll |
 
 ---
 
