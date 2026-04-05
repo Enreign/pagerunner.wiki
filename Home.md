@@ -2,7 +2,7 @@ Pagerunner is a Chrome browser automation MCP server for AI agents. It drives a 
 
 Connect it to Claude Code (or any MCP-compatible client) and your agent can navigate, click, fill forms, take screenshots, run JavaScript, and interact with authenticated web apps without manual login.
 
-**Current version: v0.6.1**
+**Current version: v0.7.0**
 
 ---
 
@@ -15,6 +15,8 @@ Connect it to Claude Code (or any MCP-compatible client) and your agent can navi
 | **PII anonymization** | Tokenize or redact EMAIL, PHONE, CREDIT_CARD, SSN, IBAN, IP — plus PERSON/ORG via NER |
 | **Security layer** | SSRF protection, domain allowlisting, prompt injection sanitization, audit log |
 | **Session persistence** | Chrome survives daemon restarts — auto-reattach via TCP transport, periodic auto-checkpoints |
+| **Crash recovery** | Auto-respawn Chrome on crash, restore checkpoint, preserve session ID |
+| **Sleep/wake resilience** | Pre-sleep checkpoints, post-wake CDP reconnection (macOS IOKit) |
 | **Daemon mode** | Share one browser state across multiple Claude Code windows |
 | **Site intelligence** | JS adapters for direct API calls, auth token detection, selector stability tracking |
 | **Session checkpoints** | Save and restore complete browser state (tabs + cookies + localStorage) |
