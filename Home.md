@@ -2,7 +2,7 @@ Pagerunner is a Chrome browser automation MCP server for AI agents. It drives a 
 
 Connect it to Claude Code (or any MCP-compatible client) and your agent can navigate, click, fill forms, take screenshots, run JavaScript, and interact with authenticated web apps without manual login.
 
-**Current version: v0.7.1**
+**Current version: v0.8.0**
 
 ---
 
@@ -10,7 +10,7 @@ Connect it to Claude Code (or any MCP-compatible client) and your agent can navi
 
 | Feature | Description |
 |---------|-------------|
-| **38 MCP tools** | Session management, navigation, interactions, snapshots, KV store, network log, site intelligence |
+| **46 MCP tools** | Session management, navigation, interactions, snapshots, KV store, network log, site intelligence, video recording |
 | **Real Chrome profiles** | Uses your actual cookies and saved passwords — no re-authentication needed |
 | **PII anonymization** | Tokenize or redact EMAIL, PHONE, CREDIT_CARD, SSN, IBAN, IP — plus PERSON/ORG via NER |
 | **Security layer** | SSRF protection, domain allowlisting, prompt injection sanitization, audit log |
@@ -21,6 +21,7 @@ Connect it to Claude Code (or any MCP-compatible client) and your agent can navi
 | **Site intelligence** | JS adapters for direct API calls, auth token detection, selector stability tracking |
 | **Session checkpoints** | Save and restore complete browser state (tabs + cookies + localStorage) |
 | **Network + console log** | Inspect HTTP requests and JS console output in any tab |
+| **Video recording** | Record browser sessions as MP4 with auto-zoom, cursor tracking, markers, and polished rendering |
 | **macOS menu bar app** | Native Swift companion — manage sessions without touching the terminal |
 
 ---

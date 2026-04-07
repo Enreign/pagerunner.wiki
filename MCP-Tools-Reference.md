@@ -1,5 +1,5 @@
 
-All 38 tools are available both as MCP tools (when Claude Code is connected) and as matching CLI subcommands. Output is always a JSON object. On failure, the response includes `ok: false`, `error`, `error_type`, and `recovery_hint`.
+All 46 tools are available both as MCP tools (when Claude Code is connected) and as matching CLI subcommands. Output is always a JSON object. On failure, the response includes `ok: false`, `error`, `error_type`, and `recovery_hint`.
 
 ---
 
@@ -170,6 +170,57 @@ A persistent namespaced KV store, encrypted in `state.db`. Useful for persisting
 | `generate_adapter` | `generate-adapter` | Auto-generate an adapter using Claude API (requires `ANTHROPIC_API_KEY`) |
 
 See [[Site-Intelligence]] for full details and adapter examples.
+
+---
+
+## Video Recording
+
+> **v0.8.0:** New tool category
+
+| Tool | CLI | Description |
+|------|-----|-------------|
+| `start_recording` | `start-recording <session> <target>` | Start recording a tab as video (requires ffmpeg) |
+| `stop_recording` | `stop-recording <session>` | Stop active recording, finalize video |
+| `add_marker` | `add-marker <session> <label>` | Add timestamped annotation to active recording |
+| `list_recordings` | `list-recordings` | List saved recordings (filter by `--profile`, `--flow`, `--tag`) |
+| `get_recording` | `get-recording <id>` | Get recording details, path, markers |
+| `delete_recording` | `delete-recording <id>` | Delete recording files and DB entry |
+| `render_recording` | `render-recording <id>` | Render annotated video with overlays, zoom, window chrome |
+
+### `start_recording` parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `session_id` | string | **Required.** Session to record |
+| `target_id` | string | **Required.** Tab to record |
+| `name` | string | Recording name |
+| `flow` | string | Flow label for organization (e.g. `deploy-v2.3.1`) |
+| `tags` | string[] | Tags for filtering |
+
+### `render_recording` parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `recording_id` | string | **Required.** Recording to render |
+| `with_overlays` | bool | Burn text overlays into video (default: true) |
+| `position` | string | Overlay position: `top` or `bottom` |
+| `font` | string | Font name (default: `Helvetica`) |
+| `font_size` | int | Font size in points (default: `36`) |
+| `text_color` | string | Text color (default: `white`) |
+| `bg_color` | string | Background color with alpha (default: `#000000AA`) |
+| `bar_height` | int | Overlay bar height in pixels (default: `120`) |
+
+### Render pipeline
+
+1. **Motion interpolation**: 10fps capture → 30fps via ffmpeg minterpolate
+2. **Auto-zoom**: crop+scale at zoom keyframe timestamps
+3. **Text overlays**: ImageMagick-generated PNGs overlaid via ffmpeg
+4. **Window chrome**: gradient background + rounded corners + padding
+
+### Requirements
+
+- **ffmpeg** on PATH (for video encoding and rendering)
+- **ImageMagick** (`magick` command) for text overlays and window chrome
 
 ---
 

@@ -116,6 +116,41 @@ site_knowledge_ttl_days = 0    # days before site knowledge expires; 0 = never (
 
 ---
 
+## Video Recording
+
+> **v0.8.0:** New configuration section
+
+```toml
+[recording]
+fps = 10                # capture frame rate (default: 10)
+output_fps = 30         # output frame rate after motion interpolation (default: 30)
+format = "mp4"          # mp4 or webm (default: mp4)
+auto_record = false     # start recording automatically on open_session (default: false)
+storage_dir = "~/.pagerunner/recordings"  # override storage location
+retention_days = 0      # auto-delete recordings older than N days; 0 = keep forever
+max_size_mb = 0         # max recording size; 0 = unlimited
+```
+
+### Overlay Configuration
+
+Controls the appearance of text overlays in rendered videos.
+
+```toml
+[overlay]
+position = "bottom"     # top or bottom (default: bottom)
+font = "Helvetica"      # ImageMagick font name
+font_size = 36          # points (default: 36)
+text_color = "white"    # any color name or hex
+bg_color = "#000000AA"  # with alpha (default: semi-transparent black)
+bar_height = 120        # pixels (default: 120, capped at 10% of video height)
+```
+
+### Requirements
+
+Video recording requires **ffmpeg** on PATH. Rendered overlays and window chrome additionally require **ImageMagick** (`magick` command).
+
+---
+
 ## NER Configuration
 
 Controls the optional Named Entity Recognition feature (requires `--features ner` build).
@@ -139,6 +174,7 @@ When NER is enabled and `anonymize: true` is set, PERSON and ORG names are detec
 | `~/.pagerunner/audit.log` | Append-only JSON-lines audit log (mode 0600) |
 | `~/.pagerunner/daemon.sock` | Unix domain socket used by the daemon |
 | `~/.pagerunner/daemon.log` | Daemon stdout/stderr when running as a service |
+| `~/.pagerunner/recordings/` | Video recordings organized by profile and flow |
 | `~/.pagerunner/models/ner.onnx` | NER model (downloaded via `pagerunner download-model`) |
 
 ---
@@ -191,6 +227,22 @@ interval_seconds = 300   # every 5 minutes (default)
 [retention]
 max_snapshot_versions = 10     # per-origin snapshot history; 0 = unlimited (default: 10)
 site_knowledge_ttl_days = 0    # 0 = never expire (default)
+
+# --- Video Recording ---
+
+[recording]
+fps = 10
+output_fps = 30
+format = "mp4"
+auto_record = false
+retention_days = 30
+
+[overlay]
+position = "bottom"
+font = "Helvetica"
+font_size = 36
+text_color = "white"
+bg_color = "#000000AA"
 
 # --- NER ---
 
